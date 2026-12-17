@@ -371,6 +371,12 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
 }
 
 /* ───────────────────────────────────────────── responsive */
+@media (max-width: 560px) {
+  .masthead { gap: 10px; }
+  .masthead .kicker, .masthead .rule-v { display: none; }
+  .masthead .mast-right { gap: 10px; }
+}
+
 @media (max-width: 860px) {
   .claims { grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px 0; }
   .claims li:nth-child(odd) { border-left: 0; padding-left: 0; }
