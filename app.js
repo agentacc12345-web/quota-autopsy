@@ -256,7 +256,7 @@
     var top = r.causes[0];
     $('top-cause').textContent = top ? top.title : '—';
     $('top-fine').textContent = top
-      ? money(top.billed) + ' billed · ' + money(top.avoidable) + ' recoverable · ' + top.events + ' events'
+      ? money(top.billed) + ' billed · ' + money(top.avoidable) + ' est. recoverable · ' + top.events + ' events'
       : '';
 
     drawChart(r);
@@ -452,7 +452,7 @@
             '<span class="badge">' + (c.status === 'observed' ? 'OBSERVED' : c.status === 'mixed' ? 'OBSERVED + ESTIMATED' : 'ESTIMATED') + '</span>' +
           '</h3>' +
           '<p class="cause-meta">' + money(c.billed) + ' billed · ' + money(c.avoidable) +
-            ' recoverable · ' + pct(c.share) + ' of the bill</p>' +
+            ' est. recoverable · ' + pct(c.share) + ' of the bill</p>' +
           '<ul class="ev">' + ev + '</ul>' +
           '<p class="rx-line">' + esc(c.prescription) + '</p>' +
         '</div>' +
@@ -482,7 +482,7 @@
         '</div>' +
         '<div class="rx-side">' +
           '<span class="rx-saving">' + money(p.saving) + '</span>' +
-          '<span class="small dim">recoverable</span>' +
+          '<span class="small dim">est. recoverable</span>' +
           (p.config ? '<span class="small dim">' + esc(p.config.file) + '</span>' : '') +
           copy +
         '</div>';
@@ -637,8 +637,9 @@
   });
 
   /* ------------------------------------------------------------- share card */
-  function buildCard(W, H) {
+  function buildCard(W, H, opts) {
     var r = state.report;
+    var withUrl = !(opts && opts.url === false);
     var cv = document.createElement('canvas');
     cv.width = W || 1280; cv.height = H || 720;
     var x = cv.getContext('2d');
@@ -661,7 +662,7 @@
     x.fillStyle = dim;
     x.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
     x.fillText('BILLED', M, 122);
-    x.fillText('RECOVERABLE (EST.)', M + 336, 122);
+    x.fillText('ESTIMATED RECOVERABLE', M + 336, 122);
     x.fillStyle = ink;
     x.font = '500 72px ui-monospace, SFMono-Regular, Menlo, monospace';
     x.fillText(money(r.totals.cost), M - 3, 188);
@@ -730,9 +731,14 @@
       x.fillStyle = i === 0 ? accent : dim; x.fillRect(M + 650, yy - 8, bw, 6);
     });
 
+    /* footer — provenance line, and the permanent address on the share card */
+    x.fillStyle = rule; x.fillRect(M, cv.height - 46, R - M, 1);
     x.fillStyle = dim; x.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
     x.fillText('Every figure read from the transcript in this browser. Nothing was uploaded.', M, cv.height - 24);
-    x.fillText('quota-autopsy', R - 74, cv.height - 24);
+    x.fillStyle = ink; x.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    x.textAlign = 'right';
+    x.fillText(withUrl ? 'https://agentacc12345-web.github.io/quota-autopsy/' : 'quota-autopsy', R, cv.height - 24);
+    x.textAlign = 'left';
     return cv;
   }
 
