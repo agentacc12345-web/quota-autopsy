@@ -192,6 +192,7 @@ table.ledger { width: 100%; border-collapse: collapse; margin: 6px 0 0; }
   padding: 8px 10px; border-bottom: 1px solid var(--rule);
 }
 .ledger th.c-billed, .ledger th.c-recover, .ledger th.c-events { text-align: right; }
+.ledger th.c-recover { white-space: nowrap; }
 .ledger th.c-share { width: 26%; }
 .ledger td { padding: 15px 10px; border-bottom: 1px solid var(--rule-2); vertical-align: baseline; }
 .ledger tr.row { cursor: pointer; }
