@@ -375,6 +375,8 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
   .masthead { gap: 10px; }
   .masthead .kicker, .masthead .rule-v { display: none; }
   .masthead .mast-right { gap: 10px; }
+  .masthead .mast-right .mono.dim { display: none; }
+  .masthead .marks { font-size: 12px; letter-spacing: .14em; }
 }
 
 @media (max-width: 860px) {
