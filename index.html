@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quota Autopsy — a forensic cost report for Claude Code and Codex sessions</title>
+<meta name="description" content="Drop the session logs. Find out why the quota burned: cold resumes, subagent nesting, retry loops, tool schema tax, model switches. Everything runs in this tab.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="mast-left">
+    <span class="marks">QUOTA&nbsp;AUTOPSY</span>
+    <span class="rule-v"></span>
+    <span class="kicker">Forensic cost report</span>
+  </div>
+  <div class="mast-right">
+    <span class="mono dim">LOCAL · NO UPLOAD</span>
+    <button id="theme" class="btn-plain mono" type="button" aria-label="Switch theme">CONTRAST</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ─────────────────────────────────────────────── intake -->
+  <section id="intake" class="intake">
+    <p class="label">CASE INTAKE</p>
+    <h1>Why did this session<br>cost <span class="accent">this much</span>?</h1>
+    <p class="lede">
+      Drop the transcript files from a Claude Code or Codex session. The page reads them
+      here, in this tab, and returns a breakdown by cause: what rebuilt the cache, which
+      agent asked too many times, what you paid for tools that never ran.
+    </p>
+
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop transcript files or a folder">
+      <div class="drop-inner">
+        <p class="drop-title">Drop <span class="mono">.jsonl</span> files or the whole folder</p>
+        <p class="drop-sub mono dim">~/.claude/projects/&lt;dir&gt;/ &nbsp;·&nbsp; ~/.codex/sessions/&lt;YYYY&gt;/&lt;MM&gt;/&lt;DD&gt;/</p>
+      </div>
+      <div class="drop-bar">
+        <div class="drop-actions">
+          <button type="button" class="btn" id="pick-files">Choose files</button>
+          <button type="button" class="btn ghost" id="pick-dir">Choose folder</button>
+        </div>
+        <p class="mono dim small drop-note">Nothing is uploaded · No account · Works offline after load</p>
+      </div>
+    </div>
+
+    <div class="sample-row">
+      <button type="button" class="linkish mono" id="sample">→ Run a sample autopsy</button>
+      <span class="mono dim small">a synthetic eight-hour session, $7.88</span>
+    </div>
+
+    <div class="colophon">
+      <div>
+        <p class="label">WHAT IT READS</p>
+        <ul class="plain mono small">
+          <li>Claude Code — <span class="dim">session.jsonl + subagents/agent-*.jsonl + agent-*.meta.json</span></li>
+          <li>Codex — <span class="dim">rollout-*.jsonl</span></li>
+        </ul>
+      </div>
+      <div>
+        <p class="label">WHAT IT NEVER DOES</p>
+        <ul class="plain mono small">
+          <li>No upload, no request with your text</li>
+          <li>No prompt or file contents in the report</li>
+          <li>No account, no email</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────────────────────────── report -->
+  <section id="report" hidden>
+
+    <div class="report-head">
+      <div>
+        <p class="label">CASE <span id="case-no" class="mono">QA-0000</span></p>
+        <p class="mono small dim" id="case-meta">—</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn ghost mono small" id="new-case" type="button">New intake</button>
+        <button class="btn ghost mono small" id="card-btn" type="button" hidden>Share card</button>
+        <button class="btn ghost mono small" id="print-btn" type="button">Print</button>
+      </div>
+    </div>
+
+    <!-- verdict -->
+    <div class="verdict" role="group" aria-label="Summary">
+      <div class="v-cell">
+        <p class="v-k">Billed <span class="tag obs">OBSERVED</span></p>
+        <p class="v-num" id="tot-cost">$0.00</p>
+        <p class="v-fine mono" id="tot-fine">—</p>
+      </div>
+      <div class="v-cell">
+        <p class="v-k">Recoverable, estimated <span class="tag est">ESTIMATED</span></p>
+        <p class="v-num" id="tot-waste">$0.00</p>
+        <p class="v-fine mono" id="waste-fine">—</p>
+      </div>
+      <div class="v-cell wide">
+        <p class="v-k">Cause of death</p>
+        <p class="v-cause" id="top-cause">—</p>
+        <p class="v-fine mono" id="top-fine">—</p>
+      </div>
+    </div>
+
+    <!-- burn timeline -->
+    <figure class="chart-block">
+      <figcaption class="chart-cap">
+        <span class="label">BURN TIMELINE</span>
+        <span class="mono small dim" id="chart-legend">cumulative spend · one stem per request · red = cache rebuilt</span>
+      </figcaption>
+      <div id="chart" class="chart"></div>
+      <div class="chart-foot mono small dim" id="chart-foot">—</div>
+    </figure>
+
+    <!-- cause ledger -->
+    <section class="ledger-block">
+      <div class="block-head">
+        <p class="label">CAUSE LEDGER</p>
+        <p class="mono small dim" id="ledger-note">ranked by recoverable dollars</p>
+      </div>
+      <table class="ledger" id="ledger">
+        <thead>
+          <tr>
+            <th class="c-rank">#</th>
+            <th class="c-cause">Cause</th>
+            <th class="c-events">Events</th>
+            <th class="c-billed">Billed</th>
+            <th class="c-recover">Recoverable</th>
+            <th class="c-share">Share of bill</th>
+          </tr>
+        </thead>
+        <tbody id="ledger-body"></tbody>
+      </table>
+      <div id="cause-detail"></div>
+      <div id="ledger-gate" class="gate-inline" hidden>
+        <p class="gate-inline-text">
+          <span class="mono accent">LOCKED</span>
+          The full ledger — four more causes with evidence, token counts, and the settings that stop them.
+        </p>
+        <button type="button" class="btn" id="unlock-inline">Unlock the full report — $5</button>
+      </div>
+    </section>
+
+    <!-- prescriptions -->
+    <section class="rx-block" id="rx-block" hidden>
+      <div class="block-head">
+        <p class="label">CHANGES TO MAKE TODAY</p>
+        <p class="mono small dim">each line is tied to a cause above</p>
+      </div>
+      <ol class="rx" id="rx"></ol>
+    </section>
+
+    <!-- method -->
+    <section class="method-block">
+      <details open>
+        <summary class="label">METHOD, AND WHAT IS GUESSED</summary>
+        <div class="method-grid">
+          <div>
+            <h3>Observed</h3>
+            <ul class="small">
+              <li>Token counts — <span class="mono">message.usage</span> per API response, and Codex <span class="mono">token_usage_record.usage</span>.</li>
+              <li>Cache-miss cause, when the API verdict is present — <span class="mono">message.diagnostics.cache_miss_reason.type</span> and its <span class="mono">cache_missed_input_tokens</span>.</li>
+              <li>Which model, which subagent, which tool ran — <span class="mono">message.model</span>, <span class="mono">agentId</span>, <span class="mono">spawnDepth</span>, <span class="mono">tool_use.name</span>.</li>
+              <li>Compaction — <span class="mono">system/compact_boundary.compactMetadata</span>.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Estimated</h3>
+            <ul class="small">
+              <li><b>Rebuilt tokens</b> — <span class="mono">min(uncached, previous context − cache read)</span>. The part of the context already paid for that was paid for again.</li>
+              <li><b>Idle expiry</b> — a gap longer than the cache lifetime (5m, 1h if the writes were hourly, 10m assumed for Codex).</li>
+              <li><b>Tool schema tax</b> — the fixed prefix of each stream, spread over every request, and the unused MCP tools' equal slice of it.</li>
+              <li><b>Recoverable</b> — what a stated setting change would plausibly remove. Not a refund; a ceiling.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="fine mono" id="price-note">—</p>
+        <p class="fine mono" id="warn-note" hidden></p>
+      </details>
+    </section>
+  </section>
+
+  <!-- ─────────────────────────────────────────────── pay -->
+  <section id="gate" class="gate" hidden>
+    <div class="gate-head">
+      <p class="label">UNLOCK · FULL REPORT</p>
+      <button class="btn-plain mono small" id="gate-close" type="button" aria-label="Close">CLOSE ✕</button>
+    </div>
+    <div class="gate-body">
+      <div class="gate-pitch">
+        <p class="gate-price"><span class="mono">$5</span> <span class="dim small">USDC · Base · one time</span></p>
+        <ul class="plain small">
+          <li>All five cause rows, with evidence lines and token counts</li>
+          <li>The settings block for each cause, ready to paste</li>
+          <li>The share card (PNG, 1280×720)</li>
+          <li>Unlimited reports in this browser. No subscription.</li>
+        </ul>
+        <p class="fine dim small">The payment is checked against Base directly from this page. Nothing about your logs is sent with it.</p>
+      </div>
+      <div class="gate-pay">
+        <div class="pay-row">
+          <span class="mono small dim">NETWORK</span><span class="mono small">Base</span>
+        </div>
+        <div class="pay-row">
+          <span class="mono small dim">ASSET</span><span class="mono small">USDC (0x8335…2913)</span>
+        </div>
+        <div class="pay-row">
+          <span class="mono small dim">AMOUNT</span><span class="mono small">5.00 USDC</span>
+        </div>
+        <div class="pay-row addr">
+          <span class="mono small dim">TO</span>
+          <span class="mono small addr-val" id="pay-addr">0x7e00EB1D9723593FA9368494F745663a19755216</span>
+        </div>
+        <div class="pay-actions">
+          <button class="btn ghost mono small" id="copy-addr" type="button">Copy address</button>
+          <a class="btn ghost mono small" id="open-wallet" href="#" target="_blank" rel="noopener">Open in wallet</a>
+        </div>
+        <div class="qr-box">
+          <img id="pay-qr" alt="EIP-681 USDC transfer to the report address" width="132" height="132">
+          <p class="fine dim small">Scan with a Base wallet. The code is an EIP-681 transfer of exactly 5 USDC to the address above.</p>
+        </div>
+        <label class="field">
+          <span class="mono small dim">TRANSACTION HASH (after you send)</span>
+          <input id="tx" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="0x…">
+        </label>
+        <button class="btn" id="verify" type="button">Verify payment</button>
+        <p id="pay-status" class="pay-status mono small" role="status"></p>
+      </div>
+    </div>
+    <p class="fine dim small gate-foot">
+      Paid already on another device? Paste the same hash here. The unlock is kept in this browser.
+    </p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span class="mono small dim">QUOTA AUTOPSY · v0.1 · price table 2026-12-17</span>
+  <span class="mono small dim">Claude Code · Codex · local only</span>
+</footer>
+
+<div id="gate-backdrop" class="gate-backdrop" hidden></div>
+<div id="toast" class="toast mono small" hidden></div>
+
+<script src="parser.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
