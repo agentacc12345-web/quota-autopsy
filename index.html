@@ -110,7 +110,7 @@
         <p class="v-fine mono" id="tot-fine">—</p>
       </div>
       <div class="v-cell">
-        <p class="v-k">Recoverable, estimated <span class="tag est">ESTIMATED</span></p>
+        <p class="v-k">Estimated recoverable <span class="tag est">ESTIMATED</span></p>
         <p class="v-num" id="tot-waste">$0.00</p>
         <p class="v-fine mono" id="waste-fine">—</p>
       </div>
@@ -135,7 +135,7 @@
     <section class="ledger-block">
       <div class="block-head">
         <p class="label">CAUSE LEDGER</p>
-        <p class="mono small dim" id="ledger-note">ranked by recoverable dollars</p>
+        <p class="mono small dim" id="ledger-note">ranked by estimated recoverable dollars</p>
       </div>
       <table class="ledger" id="ledger">
         <thead>
@@ -144,7 +144,7 @@
             <th class="c-cause">Cause</th>
             <th class="c-events">Events</th>
             <th class="c-billed">Billed</th>
-            <th class="c-recover">Recoverable</th>
+            <th class="c-recover">Est. recoverable</th>
             <th class="c-share">Share of bill</th>
           </tr>
         </thead>
@@ -189,7 +189,7 @@
               <li><b>Rebuilt tokens</b> — <span class="mono">min(uncached, previous context − cache read)</span>. The part of the context already paid for that was paid for again.</li>
               <li><b>Idle expiry</b> — a gap longer than the cache lifetime (5m, 1h if the writes were hourly, 10m assumed for Codex).</li>
               <li><b>Tool schema tax</b> — the fixed prefix of each stream, spread over every request, and the unused MCP tools' equal slice of it.</li>
-              <li><b>Recoverable</b> — what a stated setting change would plausibly remove. Not a refund; a ceiling.</li>
+              <li><b>Estimated recoverable</b> — what a stated setting change would plausibly remove. Not a refund; a ceiling.</li>
             </ul>
           </div>
         </div>
