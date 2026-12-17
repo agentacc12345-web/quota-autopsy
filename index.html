@@ -10,6 +10,11 @@
 </head>
 <body>
 
+<a class="topbar" href="https://agentacc12345-web.github.io/tokentrim/">
+  <span class="topbar-k mono">ALSO FROM US</span>
+  <span class="topbar-t">Estimate future monthly API spend → <b>TokenTrim</b></span>
+</a>
+
 <header class="masthead">
   <div class="mast-left">
     <span class="marks">QUOTA&nbsp;AUTOPSY</span>
@@ -29,10 +34,20 @@
     <p class="label">CASE INTAKE</p>
     <h1>Why did this session<br>cost <span class="accent">this much</span>?</h1>
     <p class="lede">
-      Drop the transcript files from a Claude Code or Codex session. The page reads them
-      here, in this tab, and returns a breakdown by cause: what rebuilt the cache, which
-      agent asked too many times, what you paid for tools that never ran.
+      Drop the transcript files from a Claude Code or Codex session. Nothing to install — the page
+      reads them here, in this tab, and returns a breakdown by cause: what rebuilt the cache, which
+      agent asked too many times, what you paid for tools that never ran. The causes are the API's
+      own <span class="mono">cache_miss_reason</span> verdicts, and each row carries the setting that
+      stops it.
     </p>
+
+    <ul class="claims" aria-label="Why this, not a CLI">
+      <li><b>Zero install</b><span>No CLI, no npm, no account</span></li>
+      <li><b>100% local</b><span>Logs never leave your machine</span></li>
+      <li><b>Official <span class="mono">cache_miss_reason</span></b><span>The API's own verdict, not a guess</span></li>
+      <li><b>Copy-paste fixes</b><span>One settings change per cause</span></li>
+      <li><b>Shareable PNG</b><span>Send the report, not the logs</span></li>
+    </ul>
 
     <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop transcript files or a folder">
       <div class="drop-inner">
@@ -240,6 +255,7 @@
 
 <footer class="foot">
   <span class="mono small dim">QUOTA AUTOPSY · v0.1 · price table 2026-12-17</span>
+  <a class="mono small foot-link" href="https://agentacc12345-web.github.io/tokentrim/">More tools: TokenTrim →</a>
   <span class="mono small dim">Claude Code · Codex · local only</span>
 </footer>
 
