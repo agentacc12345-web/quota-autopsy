@@ -735,7 +735,7 @@
     x.fillStyle = rule; x.fillRect(M, cv.height - 46, R - M, 1);
     x.fillStyle = dim; x.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
     x.fillText('Every figure read from the transcript in this browser. Nothing was uploaded.', M, cv.height - 24);
-    x.fillStyle = ink; x.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    x.fillStyle = ink; x.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
     x.textAlign = 'right';
     x.fillText(withUrl ? 'https://agentacc12345-web.github.io/quota-autopsy/' : 'quota-autopsy', R, cv.height - 24);
     x.textAlign = 'left';
