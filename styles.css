@@ -88,6 +88,13 @@ h1 {
 }
 .lede { max-width: 60ch; font-size: 17px; color: var(--ink-2); margin: 0 0 34px; }
 
+.price-line {
+  font-size: 12px; line-height: 1.5; letter-spacing: .02em;
+  color: var(--ink-2); margin: 0 0 10px;
+}
+.price-line b { color: var(--ink); font-weight: 600; }
+.price-line .accent { color: var(--accent); }
+
 .drop {
   border: 1px solid var(--rule);
   background: var(--card);
@@ -344,7 +351,7 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
 .topbar:hover .topbar-t b { color: var(--accent); }
 
 .claims {
-  list-style: none; margin: 0 0 30px; padding: 12px 0;
+  list-style: none; margin: 0 0 14px; padding: 12px 0;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
 }
