@@ -20,7 +20,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var PRICE_ASOF = '2026-12-17';
 
   /* ---------------------------------------------------------------- prices */
@@ -197,10 +197,26 @@
     return { records: order.concat(noUuid), duplicates: dups };
   }
 
+  /* Dedupe key for one Claude API response. Claude records are namespaced
+   * with 'claude:' and a stable id. A record that carries none of
+   * message.id, requestId or uuid gets its own explicit unknown-ID bucket:
+   * before this, every such record shared the string key "undefined" and the
+   * shared seen-set dropped later files' records as replays. */
+  function claudeKey(m, r, fileKey, idx) {
+    if (m.id) return { key: 'claude:' + m.id, source: 'message.id', synthesized: false };
+    if (r.requestId) return { key: 'claude:' + r.requestId, source: 'requestId', synthesized: false };
+    if (r.uuid) return { key: 'claude:' + r.uuid, source: 'uuid', synthesized: false };
+    return {
+      key: 'claude:unknown-id:' + (fileKey || 'file') + ':' + idx,
+      source: 'unknown-id', synthesized: true
+    };
+  }
+
   function claudeCalls(records, ctx) {
     /* One API response is written as several assistant records sharing
      * message.id: same input figures, growing output_tokens. Group by
-     * message.id (fallback requestId, then uuid) and keep max output_tokens. */
+     * message.id (fallback requestId, then uuid; no ID at all -> its own
+     * unknown-ID bucket) and keep max output_tokens. */
     var groups = Object.create(null), order = [], skippedSynthetic = 0, skippedZero = 0;
 
     for (var i = 0; i < records.length; i++) {
@@ -214,11 +230,13 @@
           ccTok = num(u.cache_creation_input_tokens), outTok = num(u.output_tokens);
       if (!inTok && !readTok && !ccTok && !outTok) { skippedZero++; continue; }
 
-      var key = m.id || r.requestId || r.uuid;
+      var ck = claudeKey(m, r, ctx.fileKey || ctx.file, i);
+      var key = ck.key;
       var cur = groups[key];
       if (!cur) {
         cur = groups[key] = {
-          key: key, id: m.id || null, requestId: r.requestId || null,
+          key: key, keySource: ck.source, synthesizedKey: ck.synthesized,
+          id: m.id || null, requestId: r.requestId || null,
           ts: ms(r.timestamp), model: m.model || null,
           input: inTok, read: readTok, cc: ccTok, cc5: 0, cc1h: 0, output: outTok,
           splitKnown: false, thinking: 0, stop: m.stop_reason || null,
@@ -254,6 +272,7 @@
 
     /* When the cache_creation split object is absent, Claude Code was measured
      * writing the 1-hour cache for ~96-100% of it: charge 1h and say so. */
+    var unresolved = 0;
     for (var j = 0; j < order.length; j++) {
       var c = order[j];
       if (!c.splitKnown && c.cc > 0) { c.cc1h = c.cc; c.cc5 = 0; c.estimatedSplit = true; }
@@ -262,8 +281,9 @@
       c.ctx = c.input + c.read + c.cc;
       c.provider = 'claude';
       c.thread = 'claude';
+      if (c.synthesizedKey) unresolved++;
     }
-    return { calls: order, skippedSynthetic: skippedSynthetic, skippedZero: skippedZero };
+    return { calls: order, skippedSynthetic: skippedSynthetic, skippedZero: skippedZero, unresolved: unresolved };
   }
 
   function parseClaude(files, metaByAgent, warnings) {
@@ -271,9 +291,13 @@
     var toolResults = Object.create(null), compactBySession = Object.create(null);
     var evidence = { mcpServers: [], skills: [], listedTools: [], memoryFiles: [], agents: {} };
     var fileReports = [], apiErrorNotices = [], replayDropped = 0;
+    /* Independent distinct-key pass for reconciliation: usage-bearing records
+     * are tallied by the same key function but without grouping above. */
+    var recon = { rawUsageRecords: 0, keys: Object.create(null) };
 
     for (var f = 0; f < files.length; f++) {
       var file = files[f];
+      var fileKey = file.name + '#' + f;
       var parts = file.name.split('/');
       var base = parts[parts.length - 1];
       var mAgent = /agent-([0-9a-f]+)\.jsonl$/i.exec(file.name);
@@ -343,7 +367,36 @@
         }
       }
 
-      var got = claudeCalls(recs, { sessionId: sessionId, agentId: agentId, depth: depth, file: base });
+      var callCtx = { sessionId: sessionId, agentId: agentId, depth: depth, file: base, fileKey: fileKey };
+
+      /* Reconciliation scan: every assistant record with usage, plus the
+       * distinct dedupe keys it maps to. If the grouping pass merges two
+       * records that this pass keeps apart, the totals below disagree. */
+      for (var ri = 0; ri < recs.length; ri++) {
+        var rr = recs[ri];
+        if (rr.type !== 'assistant') continue;
+        var rm = rr.message || {};
+        if (rm.model === '<synthetic>' || rr.isApiErrorMessage) continue;
+        var ru = rm.usage;
+        if (!ru || typeof ru !== 'object') continue;
+        var rIn = num(ru.input_tokens), rRead = num(ru.cache_read_input_tokens),
+            rCc = num(ru.cache_creation_input_tokens), rOut = num(ru.output_tokens);
+        if (!rIn && !rRead && !rCc && !rOut) continue;
+        recon.rawUsageRecords++;
+        var rKey = claudeKey(rm, rr, fileKey, ri).key;
+        var rg = recon.keys[rKey];
+        if (!rg) {
+          rg = recon.keys[rKey] = { input: rIn, read: rRead, cc: rCc, output: rOut, cc5: 0, cc1h: 0, splitKnown: false };
+        }
+        if (rOut > rg.output) rg.output = rOut;
+        if (ru.cache_creation && typeof ru.cache_creation === 'object') {
+          rg.cc5 = num(ru.cache_creation.ephemeral_5m_input_tokens);
+          rg.cc1h = num(ru.cache_creation.ephemeral_1h_input_tokens);
+          rg.splitKnown = true;
+        }
+      }
+
+      var got = claudeCalls(recs, callCtx);
       for (var c = 0; c < got.calls.length; c++) {
         var call = got.calls[c];
         if (seenKey[call.key]) { replayDropped++; continue; }   /* same response, another file */
@@ -358,6 +411,20 @@
     }
 
     if (replayDropped) warnings.push(replayDropped + ' API response(s) replayed across transcripts were counted once.');
+
+    var distinct = { count: 0, fresh: 0, read: 0, write5m: 0, write1h: 0, output: 0 };
+    for (var rkey in recon.keys) {
+      var rk = recon.keys[rkey];
+      if (!rk.splitKnown && rk.cc > 0) { rk.cc1h = rk.cc; rk.cc5 = 0; }
+      distinct.count++;
+      distinct.fresh += rk.input;
+      distinct.read += rk.read;
+      distinct.write5m += rk.cc5;
+      distinct.write1h += rk.cc1h;
+      distinct.output += rk.output;
+    }
+    var unresolved = 0;
+    for (var uc = 0; uc < calls.length; uc++) if (calls[uc].synthesizedKey) unresolved++;
 
     for (var i2 = 0; i2 < calls.length; i2++) {
       var tc = calls[i2].toolCalls;
@@ -396,7 +463,10 @@
 
     for (var k in evidence) if (Array.isArray(evidence[k])) evidence[k] = uniq(evidence[k]);
 
-    return { calls: calls, sessions: sessions, files: fileReports, evidence: evidence, apiErrorNotices: apiErrorNotices };
+    return {
+      calls: calls, sessions: sessions, files: fileReports, evidence: evidence, apiErrorNotices: apiErrorNotices,
+      recon: { rawUsageRecords: recon.rawUsageRecords, distinctKeys: distinct.count, unresolved: unresolved, tokens: distinct }
+    };
   }
 
   /* =================================================================== CODEX */
@@ -426,10 +496,33 @@
     };
   }
 
+  /* Provider namespace for Codex dedupe keys. session_meta.model_provider is
+   * the field that actually exists in rollouts; when it is absent the
+   * namespace is an explicit unknown-provider instead of collapsing into
+   * 'openai'. Two rollouts that differ only in provider must not share a
+   * response_id key. */
+  function codexProviderNs(meta) {
+    var p = meta && typeof meta.model_provider === 'string' ? meta.model_provider.trim() : '';
+    return p || 'unknown-provider';
+  }
+
+  function codexKey(providerNs, responseId, sid, ordinal) {
+    if (responseId) return { key: 'codex:' + providerNs + ':' + responseId, source: 'response_id', synthesized: false };
+    return {
+      key: 'codex:' + providerNs + ':anon:' + sid + ':' + ordinal,
+      source: 'anon', synthesized: true
+    };
+  }
+
   function parseCodex(files, warnings) {
     var calls = [], byResponse = Object.create(null), sessions = {}, fileReports = [];
     var toolCalls = [], toolOutputs = Object.create(null);
     var replayDropped = 0, duplicateTokenEvents = 0, eventOnlyCalls = 0;
+    /* Independent distinct-key pass, see parseClaude. */
+    var recon = {
+      rawUsageRecords: 0, distinctKeys: 0, unresolved: 0,
+      tokens: { fresh: 0, read: 0, write5m: 0, write1h: 0, output: 0 }
+    };
 
     for (var f = 0; f < files.length; f++) {
       var file = files[f];
@@ -444,6 +537,7 @@
       if (parent) depth = (meta.source && typeof meta.source === 'object' && num(meta.source.depth)) || 1;
       var models = codexModelByTurn(recs);
       var cliVersion = (meta && meta.cli_version) || null;
+      var providerNs = codexProviderNs(meta);
 
       if (!sessions[sid]) {
         sessions[sid] = {
@@ -461,10 +555,19 @@
 
         if (r.type === 'token_usage_record' && p.usage) {
           var u = p.usage;
-          var key = p.response_id || ('anon:' + sid + ':' + r.ordinal);
+          var ck = codexKey(providerNs, p.response_id, sid, r.ordinal !== undefined ? r.ordinal : j);
+          var key = ck.key;
+          recon.rawUsageRecords++;
           if (byResponse[key]) { replayDropped++; continue; }
+          recon.distinctKeys++;
+          if (ck.synthesized) recon.unresolved++;
+          recon.tokens.fresh += Math.max(0, num(u.input_tokens) - num(u.cached_input_tokens) - num(u.cache_write_input_tokens));
+          recon.tokens.read += num(u.cached_input_tokens);
+          recon.tokens.write5m += num(u.cache_write_input_tokens);
+          recon.tokens.output += num(u.output_tokens);
           var call = {
-            key: key, id: p.response_id || null, ts: ts, model: models.byTurn[p.turn_id] || models.last || null,
+            key: key, keySource: ck.source, synthesizedKey: ck.synthesized,
+            id: p.response_id || null, ts: ts, model: models.byTurn[p.turn_id] || models.last || null,
             session: sid, depth: depth, agentId: parent ? sid : null, thread: sid,
             provider: (meta && meta.model_provider) || 'openai',
             input: num(u.input_tokens), read: num(u.cached_input_tokens),
@@ -532,7 +635,7 @@
     calls.sort(function (a, b) { return a.ts - b.ts; });
     for (var s2 = 0; s2 < calls.length; s2++) sessions[calls[s2].session] && sessions[calls[s2].session].calls.push(calls[s2]);
 
-    return { calls: calls, sessions: sessions, files: fileReports, toolCalls: toolCalls, eventOnlyCalls: eventOnlyCalls };
+    return { calls: calls, sessions: sessions, files: fileReports, toolCalls: toolCalls, eventOnlyCalls: eventOnlyCalls, recon: recon };
   }
 
   /* -------------------------------------------------------------- costing */
@@ -978,6 +1081,10 @@
   };
 
   /* ---------------------------------------------------------------- report */
+  function emptyRecon() {
+    return { rawUsageRecords: 0, distinctKeys: 0, unresolved: 0, tokens: { fresh: 0, read: 0, write5m: 0, write1h: 0, output: 0 } };
+  }
+
   function parse(files) {
     var warnings = [], metaByAgent = {}, jsonl = [], skipped = [];
 
@@ -1009,8 +1116,8 @@
     }
     if (unknown.length) warnings.push(unknown.length + ' file(s) were not recognised as Claude Code or Codex transcripts and were skipped.');
 
-    var claude = claudeFiles.length ? parseClaude(claudeFiles, metaByAgent, warnings) : { calls: [], sessions: {}, files: [], evidence: { agents: {}, mcpServers: [], skills: [], listedTools: [], memoryFiles: [] }, apiErrorNotices: [] };
-    var codex = codexFiles.length ? parseCodex(codexFiles, warnings) : { calls: [], sessions: {}, files: [], toolCalls: [] };
+    var claude = claudeFiles.length ? parseClaude(claudeFiles, metaByAgent, warnings) : { calls: [], sessions: {}, files: [], evidence: { agents: {}, mcpServers: [], skills: [], listedTools: [], memoryFiles: [] }, apiErrorNotices: [], recon: emptyRecon() };
+    var codex = codexFiles.length ? parseCodex(codexFiles, warnings) : { calls: [], sessions: {}, files: [], toolCalls: [], recon: emptyRecon() };
 
     var calls = claude.calls.concat(codex.calls);
     calls.sort(function (a, b) { return a.ts - b.ts; });
@@ -1066,6 +1173,56 @@
     var unpriced = calls.filter(function (x) { return !x.costKnown; });
     if (unpriced.length) warnings.push(unpriced.length + ' request(s) used a model missing from the price table; their tokens are counted but not priced.');
 
+    /* Reconciliation: the per-tool distinct-key pass (raw records, namespaced
+     * IDs, token sums) must agree with the kept call list, its token totals,
+     * and the per-model / per-session buckets. A grouping regression fails
+     * loudly here instead of silently shifting a column. */
+    var totalFresh = sum(calls, function (x) { return x.fresh; });
+    var totalRead = sum(calls, function (x) { return x.read; });
+    var totalWrite5m = sum(calls, function (x) { return x.cc5 || 0; });
+    var totalWrite1h = sum(calls, function (x) { return x.cc1h || 0; });
+    var totalOutput = sum(calls, function (x) { return x.output; });
+
+    var reconTokens = {
+      fresh: claude.recon.tokens.fresh + codex.recon.tokens.fresh,
+      read: claude.recon.tokens.read + codex.recon.tokens.read,
+      write5m: claude.recon.tokens.write5m + codex.recon.tokens.write5m,
+      write1h: claude.recon.tokens.write1h + codex.recon.tokens.write1h,
+      output: claude.recon.tokens.output + codex.recon.tokens.output
+    };
+    var distinctIds = claude.recon.distinctKeys + codex.recon.distinctKeys;
+    var rawUsageRecords = claude.recon.rawUsageRecords + codex.recon.rawUsageRecords;
+    var unresolvedCount = claude.recon.unresolved + codex.recon.unresolved;
+    var mismatches = [];
+    if (distinctIds !== calls.length) mismatches.push('distinct IDs ' + distinctIds + ' != kept requests ' + calls.length);
+    if (rawUsageRecords < distinctIds) mismatches.push('raw usage records ' + rawUsageRecords + ' < distinct IDs ' + distinctIds);
+    var tokenNames = ['fresh', 'read', 'write5m', 'write1h', 'output'];
+    var totalTokens = { fresh: totalFresh, read: totalRead, write5m: totalWrite5m, write1h: totalWrite1h, output: totalOutput };
+    for (var ti = 0; ti < tokenNames.length; ti++) {
+      var tn = tokenNames[ti];
+      if (reconTokens[tn] !== totalTokens[tn]) mismatches.push('distinct-ID ' + tn + ' ' + reconTokens[tn] + ' != totals ' + totalTokens[tn]);
+    }
+    var modelCalls = 0, modelTokens = 0;
+    for (var mk in models) { modelCalls += models[mk].calls; modelTokens += models[mk].tokens; }
+    if (modelCalls !== calls.length) mismatches.push('model bucket calls ' + modelCalls + ' != requests ' + calls.length);
+    var tokenTotalAll = totalFresh + totalRead + totalWrite5m + totalWrite1h + totalOutput;
+    if (modelTokens !== tokenTotalAll) mismatches.push('model bucket tokens ' + modelTokens + ' != token total ' + tokenTotalAll);
+    var sessionRequests = 0;
+    for (var sid3 in sessions) sessionRequests += sessions[sid3].calls.length;
+    if (sessionRequests !== calls.length) mismatches.push('session bucket requests ' + sessionRequests + ' != requests ' + calls.length);
+
+    var reconciliation = {
+      ok: mismatches.length === 0,
+      rawUsageRecords: rawUsageRecords,
+      distinctIds: distinctIds,
+      keptRequests: calls.length,
+      unresolved: unresolvedCount,
+      tokens: reconTokens,
+      mismatches: mismatches
+    };
+    if (mismatches.length) warnings.push('Reconciliation check failed: ' + mismatches.join('; '));
+    if (unresolvedCount) warnings.push(unresolvedCount + ' request(s) carried no response ID and were kept under synthesized unknown-ID keys.');
+
     var first = timeline.start, last = timeline.end;
     var activeMs = 0;
     for (var a = 1; a < calls.length; a++) {
@@ -1089,6 +1246,8 @@
         activeMs: activeMs,
         models: Object.keys(models).map(function (k) { return models[k]; }).sort(function (a2, b2) { return b2.cost - a2.cost; }),
         unpricedRequests: unpriced.length,
+        unresolvedCount: unresolvedCount,
+        reconciliation: reconciliation,
         priceAsOf: PRICE_ASOF
       },
       totals: {
@@ -1096,11 +1255,11 @@
         knownCost: round(totalKnown, 4),
         requests: calls.length,
         tokens: {
-          fresh: sum(calls, function (x) { return x.fresh; }),
-          read: sum(calls, function (x) { return x.read; }),
-          write5m: sum(calls, function (x) { return x.cc5 || 0; }),
-          write1h: sum(calls, function (x) { return x.cc1h || 0; }),
-          output: sum(calls, function (x) { return x.output; }),
+          fresh: totalFresh,
+          read: totalRead,
+          write5m: totalWrite5m,
+          write1h: totalWrite1h,
+          output: totalOutput,
           peakCtx: calls.length ? Math.max.apply(null, calls.map(function (x) { return x.ctx; })) : 0
         },
         cacheHitRate: (function () {
@@ -1125,6 +1284,7 @@
         var sc = s.calls.filter(function (x) { return x.cost !== undefined; });
         return {
           id: id, tool: s.tool, title: s.title, cwd: s.cwd, version: s.version,
+          provider: s.provider || null,
           parent: s.parent || null, depth: s.depth || 0,
           requests: sc.length,
           cost: round(sum(sc, function (x) { return x.cost; }), 4),

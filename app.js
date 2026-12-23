@@ -234,12 +234,14 @@
 
     var span = r.meta.firstTs ? (dateOf(r.meta.firstTs) + ' · ' + timeOf(r.meta.firstTs) +
       ' → ' + timeOf(r.meta.lastTs)) : '—';
-    $('case-meta').textContent = [
+    var metaBits = [
       r.tool === 'mixed' ? 'Claude Code + Codex' : (r.tool === 'codex' ? 'Codex' : 'Claude Code'),
       span,
       r.meta.calls + ' requests',
       r.meta.sessions + (r.meta.sessions === 1 ? ' session' : ' sessions')
-    ].join('  ·  ');
+    ];
+    if (r.meta.unresolvedCount) metaBits.push(r.meta.unresolvedCount + ' unresolved ID' + (r.meta.unresolvedCount === 1 ? '' : 's'));
+    $('case-meta').textContent = metaBits.join('  ·  ');
 
     $('tot-cost').textContent = money(r.totals.cost);
     $('tot-fine').textContent = [
@@ -271,7 +273,8 @@
     var priced = r.meta.models.filter(function (m) { return m.priceKnown; }).length;
     $('price-note').textContent = 'Prices: Anthropic and OpenAI list prices, checked ' + r.priceAsOf +
       '. ' + priced + ' of ' + r.meta.models.length + ' models priced from the table' +
-      (r.meta.unpricedRequests ? '; ' + r.meta.unpricedRequests + ' requests counted but not priced' : '') + '.';
+      (r.meta.unpricedRequests ? '; ' + r.meta.unpricedRequests + ' requests counted but not priced' : '') +
+      (r.meta.unresolvedCount ? '; ' + r.meta.unresolvedCount + ' request(s) without a response ID kept under synthesized keys' : '') + '.';
     var warn = $('warn-note');
     if (r.meta.warnings && r.meta.warnings.length) {
       warn.hidden = false;
