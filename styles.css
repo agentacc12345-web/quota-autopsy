@@ -116,7 +116,8 @@ h1 {
 .drop-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 
-.sample-row { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin: 18px 0 48px; }
+.sample-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+.sample-row .btn { padding: 11px 18px; font-size: 14.5px; }
 .linkish {
   background: none; border: 0; padding: 0; color: var(--ink);
   border-bottom: 1px solid var(--accent); cursor: pointer; font-size: 12.5px;
@@ -324,6 +325,7 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
 .qr-box { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
 .qr-box img { background: #fff; padding: 6px; border: 1px solid var(--rule); image-rendering: pixelated; }
 .qr-box p { margin: 0; max-width: 30ch; }
+.gas-note { margin: -6px 0 14px; }
 .field { display: block; margin-bottom: 12px; }
 .field span { display: block; margin-bottom: 6px; }
 .field input {
@@ -335,6 +337,8 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
 .pay-status.err { color: var(--accent); }
 .pay-status.ok { color: var(--ok); }
 .gate-foot { margin-top: 18px; border-top: 1px solid var(--rule-2); padding-top: 12px; }
+.gate-foot p { margin: 0 0 5px; }
+.gate-foot p:last-child { margin-bottom: 0; }
 
 /* ───────────────────────────────────────────── cross-links + claims */
 .topbar {
@@ -385,6 +389,18 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
   .masthead .mast-right { gap: 10px; }
   .masthead .mast-right .mono.dim { display: none; }
   .masthead .marks { font-size: 12px; letter-spacing: .14em; }
+}
+
+@media (max-width: 560px) {
+  /* compact the cause ledger so the 390px viewport never scrolls sideways */
+  table.ledger { table-layout: auto; width: 100%; }
+  .ledger th { padding: 8px 4px; font-size: 8.5px; letter-spacing: .04em; }
+  .ledger th.c-recover { white-space: normal; }
+  .ledger td { padding: 12px 4px; }
+  .ledger td.c-rank { width: 18px; font-size: 11px; }
+  .ledger td.c-cause { font-size: 14px; overflow-wrap: anywhere; }
+  .ledger td.c-events { font-size: 11px; }
+  .ledger td.c-billed, .ledger td.c-recover { font-size: 12px; }
 }
 
 @media (max-width: 860px) {

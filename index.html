@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://mainnet.base.org https://base.drpc.org https://1rpc.io/base; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Quota Autopsy — a forensic cost report for Claude Code and Codex sessions</title>
 <meta name="description" content="Drop the session logs. Find out why the quota burned: cold resumes, subagent nesting, retry loops, tool schema tax, model switches. Everything runs in this tab.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f2efe9'/%3E%3Ccircle cx='27' cy='27' r='13' fill='none' stroke='%23a63a2a' stroke-width='6'/%3E%3Cline x1='37' y1='37' x2='52' y2='52' stroke='%23a63a2a' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -51,6 +52,11 @@
 
     <p class="price-line mono">Free preview · <b>Full forensic report <span class="accent">$5</span> (USDC on Base)</b> · Nothing is uploaded</p>
 
+    <div class="sample-row">
+      <button type="button" class="btn" id="sample">→ Run a sample autopsy</button>
+      <span class="mono dim small">a synthetic eight-hour session, $7.88</span>
+    </div>
+
     <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop transcript files or a folder">
       <div class="drop-inner">
         <p class="drop-title">Drop <span class="mono">.jsonl</span> files or the whole folder</p>
@@ -63,11 +69,6 @@
         </div>
         <p class="mono dim small drop-note">Nothing is uploaded · No account · Works offline after load</p>
       </div>
-    </div>
-
-    <div class="sample-row">
-      <button type="button" class="linkish mono" id="sample">→ Run a sample autopsy</button>
-      <span class="mono dim small">a synthetic eight-hour session, $7.88</span>
     </div>
 
     <div class="colophon">
@@ -233,13 +234,15 @@
           <span class="mono small addr-val" id="pay-addr">0x7e00EB1D9723593FA9368494F745663a19755216</span>
         </div>
         <div class="pay-actions">
+          <a class="btn mono small" id="pay-eip681" href="ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=0x7e00EB1D9723593FA9368494F745663a19755216&amp;uint256=5000000">Pay 5 USDC with wallet (EIP-681)</a>
           <button class="btn ghost mono small" id="copy-addr" type="button">Copy address</button>
-          <a class="btn ghost mono small" id="open-wallet" href="#" target="_blank" rel="noopener">Open in wallet</a>
+          <a class="btn ghost mono small" id="open-wallet" href="#" target="_blank" rel="noopener">Open in Coinbase Wallet</a>
         </div>
         <div class="qr-box">
           <img id="pay-qr" alt="EIP-681 USDC transfer to the report address" width="132" height="132">
           <p class="fine dim small">Scan with a Base wallet. The code is an EIP-681 transfer of exactly 5 USDC to the address above.</p>
         </div>
+        <p class="fine dim small gas-note">Base only · keep small ETH for gas</p>
         <label class="field">
           <span class="mono small dim">TRANSACTION HASH (after you send)</span>
           <input id="tx" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="0x…">
@@ -248,15 +251,17 @@
         <p id="pay-status" class="pay-status mono small" role="status"></p>
       </div>
     </div>
-    <p class="fine dim small gate-foot">
-      Paid already on another device? Paste the same hash here. The unlock is kept in this browser.
-    </p>
+    <div class="fine dim small gate-foot">
+      <p>Paid already on another device? Paste the same hash here. The unlock is kept in this browser.</p>
+      <p>Unlocks are stored in this browser. Clearing site data removes them; keep your tx hash.</p>
+      <p>Payment issue or refund? <a class="foot-link" href="https://github.com/agentacc12345-web/quota-autopsy/issues" target="_blank" rel="noopener">Open an issue on GitHub</a> · <a class="foot-link" href="https://x.com/agentacc12345we" target="_blank" rel="noopener">@agentacc12345we</a></p>
+    </div>
   </section>
 
 </main>
 
 <footer class="foot">
-  <span class="mono small dim">QUOTA AUTOPSY · v0.1 · price table 2026-12-17</span>
+  <span class="mono small dim">QUOTA AUTOPSY · v1.0.1 · price table 2026-12-17</span>
   <a class="mono small foot-link" href="https://agentacc12345-web.github.io/tokentrim/">More tools: TokenTrim →</a>
   <span class="mono small dim">Claude Code · Codex · local only</span>
 </footer>
