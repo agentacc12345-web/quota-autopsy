@@ -322,6 +322,7 @@ html[data-theme="lab"] .gate { box-shadow: -24px 0 60px rgba(0,0,0,.5); }
 .pay-row.addr { align-items: flex-start; }
 .addr-val { word-break: break-all; text-align: right; }
 .pay-actions { display: flex; gap: 8px; margin: 12px 0 14px; flex-wrap: wrap; }
+.pay-actions a.btn, .pay-actions a.btn:hover { text-decoration: none; }
 .qr-box { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
 .qr-box img { background: #fff; padding: 6px; border: 1px solid var(--rule); image-rendering: pixelated; }
 .qr-box p { margin: 0; max-width: 30ch; }
